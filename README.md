@@ -1,6 +1,5 @@
 # leader-election
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/Trysac/u242-leader-election.svg)](https://pkg.go.dev/github.com/Trysac/u242-leader-election)
 [![Go Report Card](https://goreportcard.com/badge/github.com/Trysac/u242-leader-election)](https://goreportcard.com/report/github.com/Trysac/u242-leader-election)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
