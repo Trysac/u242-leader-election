@@ -24,4 +24,4 @@
 
 ## Publishing
 
-Releases are git tags served through the Go module proxy and checksum database. No registry token is stored in the repository. The specification does not define a dedicated security contact.
+Releases are git tags served through the Go module proxy and checksum database. No registry token is stored in the repository.

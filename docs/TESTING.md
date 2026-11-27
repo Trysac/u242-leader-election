@@ -20,4 +20,4 @@ Tests assert observable effects: return values, returned errors through `errors.
 
 ## Layout
 
-`<file>_test.go` sits next to the file it tests. Fixtures and golden files go in `testdata/` if present. The specification does not enumerate individual test file names.
+`<file>_test.go` sits next to the file it tests. Fixtures and golden files go in `testdata/` if present.
