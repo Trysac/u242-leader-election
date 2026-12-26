@@ -21,3 +21,17 @@ Tests assert observable effects: return values, returned errors through `errors.
 ## Layout
 
 `<file>_test.go` sits next to the file it tests. Fixtures and golden files go in `testdata/` if present.
+
+## Against real servers
+
+`realtest/` is a separate module, so its database drivers never reach the library. Without `PG_URL` or `REDIS_ADDR`
+its tests are skipped.
+
+```sh
+docker run -d --rm --name le-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 postgres:17.12-alpine
+docker run -d --rm --name le-redis -p 127.0.0.1:56379:6379 redis:8.4-alpine
+cd realtest && PG_URL=postgres://postgres@127.0.0.1:55432/postgres REDIS_ADDR=127.0.0.1:56379 go test -race ./...
+docker stop le-pg le-redis
+```
+
+They cover the lease life cycle, 50 candidates at once, and a leader whose store answers late and then hangs.

@@ -1,6 +1,6 @@
 # leader-election
 
-[![Go Report Card](https://goreportcard.com/badge/github.com/Trysac/u242-leader-election)](https://goreportcard.com/report/github.com/Trysac/u242-leader-election)
+[![CI](https://github.com/Trysac/u242-leader-election/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u242-leader-election/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 Services that run several replicas still need exactly one of them to run the scheduler, the outbox relay or the cache warmer. Hand-written election code often keeps leading after it has lost the lease, reuses the same term after a failover so stale leaders cannot be fenced, and is impossible to test without a real database and real waits. This package runs the campaign loop against a small `Store` interface, ships the exact Postgres statement and Redis script, and drives everything from an injected clock.

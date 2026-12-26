@@ -11,6 +11,7 @@
 - **Configuration validation**: `NewElector` returns an `*Error` with `Code` `invalid_config` for an empty `Identity`, `LeaseDuration <= RenewInterval` or `RetryInterval <= 0`.
 - **Error wrapping**: store errors are wrapped as `*Error` with `Code` `store` and do not include connection strings.
 - **Expiry authority**: Postgres expiry is decided by `now()` in the database; Redis lease TTL is set with `PEXPIRE` in milliseconds; `MemoryStore` uses the injected clock under a mutex.
+- **Slow or hung store**: a leader steps down at its local deadline, which counts from before each request. The adapter must honour the context it receives; one that ignores it can delay `OnStoppedLeading`, but `IsLeader` still turns false in time.
 
 ### Not defended
 

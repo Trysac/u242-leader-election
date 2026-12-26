@@ -366,14 +366,34 @@ func NewElector(cfg Config) (*Elector, error) {
 // Step performs a single acquisition attempt.
 // It returns an error if the underlying store fails, wrapped as *Error with Code "store".
 func (e *Elector) Step(ctx context.Context) error {
-	rec, acquired, err := e.cfg.Store.TryAcquire(ctx, e.cfg.Name, e.cfg.Identity, e.cfg.LeaseDuration)
+	e.stepDownIfExpired()
+
+	// The lease starts, at the latest, when the store handles the request, so the local deadline
+	// counts from before it. The call may not outlast the lease either: a store that hangs must
+	// not keep a leader in office.
+	start := e.cfg.Now()
+	budget := e.cfg.LeaseDuration
+	e.mu.Lock()
+	if e.leader {
+		budget = e.deadline.Sub(start)
+	}
+	e.mu.Unlock()
+	callCtx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+
+	rec, acquired, err := e.cfg.Store.TryAcquire(callCtx, e.cfg.Name, e.cfg.Identity, e.cfg.LeaseDuration)
 	if err != nil {
 		// A failed renewal only keeps leadership while the local deadline has
 		// not passed.
 		e.stepDownIfExpired()
 		return e.storeError(err)
 	}
-	e.handleAcquire(rec, acquired)
+	if acquired && !e.cfg.Now().Before(start.Add(e.cfg.LeaseDuration)) {
+		// The answer took longer than the lease it grants.
+		e.stepDownIfExpired()
+		return newStoreError("lease expired before the store answered", nil)
+	}
+	e.handleAcquire(rec, acquired, start)
 	return nil
 }
 
@@ -407,7 +427,7 @@ func (e *Elector) stepDownIfExpired() {
 	}
 }
 
-func (e *Elector) handleAcquire(rec Record, acquired bool) {
+func (e *Elector) handleAcquire(rec Record, acquired bool, start time.Time) {
 	var callbacks []func()
 
 	e.mu.Lock()
@@ -420,7 +440,7 @@ func (e *Elector) handleAcquire(rec Record, acquired bool) {
 			e.leader = true
 			e.leadingCtx, e.cancelLeading = context.WithCancel(context.Background())
 			leadingCtx := e.leadingCtx
-			e.deadline = now.Add(e.cfg.LeaseDuration)
+			e.deadline = start.Add(e.cfg.LeaseDuration)
 			e.term = rec.Term
 			e.observedLeader = rec.Holder
 			e.observedTerm = rec.Term
@@ -444,7 +464,7 @@ func (e *Elector) handleAcquire(rec Record, acquired bool) {
 					}
 				})
 			}
-			e.deadline = now.Add(e.cfg.LeaseDuration)
+			e.deadline = start.Add(e.cfg.LeaseDuration)
 			e.term = rec.Term
 		}
 	} else {
@@ -494,7 +514,7 @@ func (e *Elector) Run(ctx context.Context) error {
 		e.mu.Lock()
 		interval := e.cfg.RetryInterval
 		if e.leader {
-			interval = e.cfg.RenewInterval
+			interval = max(0, min(e.cfg.RenewInterval, e.deadline.Sub(e.cfg.Now())))
 		}
 		e.mu.Unlock()
 
@@ -546,10 +566,11 @@ func (e *Elector) releaseOnExit() {
 }
 
 // IsLeader reports whether this candidate currently holds the leadership.
+// It turns false at the local lease deadline, even before OnStoppedLeading runs.
 func (e *Elector) IsLeader() bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.leader
+	return e.leader && e.cfg.Now().Before(e.deadline)
 }
 
 // Term returns the most recently observed term number.
